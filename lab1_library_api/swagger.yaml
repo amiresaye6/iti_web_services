@@ -1,0 +1,415 @@
+openapi: 3.0.3
+info:
+  title: Library Management System API
+  description: A RESTful API for a library management system featuring Authors, Books, and Loans.
+  version: 1.0.0
+servers:
+  - url: http://localhost:3000
+    description: Local development server
+paths:
+  /authors:
+    get:
+      summary: List all authors
+      description: Returns a list of all authors in the library system.
+      responses:
+        '200':
+          description: A list of authors.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Author'
+    post:
+      summary: Create a new author
+      description: Creates a new author resource.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                  description: The author's full name.
+                bio:
+                  type: string
+                  description: A brief biography of the author.
+      responses:
+        '201':
+          description: Author created successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Author'
+        '400':
+          description: Bad request (missing required fields).
+
+  /authors/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The unique ID of the author.
+        schema:
+          type: integer
+    get:
+      summary: Get one author by ID
+      responses:
+        '200':
+          description: Author found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Author'
+        '404':
+          description: Author not found.
+    patch:
+      summary: Update an author's name and/or bio
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                bio:
+                  type: string
+      responses:
+        '200':
+          description: Author updated successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Author'
+        '404':
+          description: Author not found.
+    delete:
+      summary: Delete an author and their books
+      description: Deletes the author and cascades to delete all their books.
+      responses:
+        '204':
+          description: Author successfully deleted. No content.
+        '404':
+          description: Author not found.
+
+  /authors/{id}/books:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The unique ID of the author.
+        schema:
+          type: integer
+    get:
+      summary: List books by author
+      responses:
+        '200':
+          description: A list of books by this author.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BookWithoutAuthor'
+        '404':
+          description: Author not found.
+
+  /books:
+    get:
+      summary: List all books
+      description: Returns a list of all books, with optional filter by author_id.
+      parameters:
+        - name: author_id
+          in: query
+          required: false
+          description: Filter books by a specific author ID.
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: A list of books.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Book'
+    post:
+      summary: Create a new book
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - title
+                - author_id
+              properties:
+                title:
+                  type: string
+                year:
+                  type: integer
+                author_id:
+                  type: integer
+      responses:
+        '201':
+          description: Book created successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookWithoutAuthor'
+        '400':
+          description: Bad request (missing required fields).
+        '404':
+          description: Author not found for the given author_id.
+
+  /books/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The unique ID of the book.
+        schema:
+          type: integer
+    get:
+      summary: Get one book including its author details
+      responses:
+        '200':
+          description: Book found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Book'
+        '404':
+          description: Book not found.
+    patch:
+      summary: Update a book's title, year, and/or author_id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                year:
+                  type: integer
+                author_id:
+                  type: integer
+      responses:
+        '200':
+          description: Book updated successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookWithoutAuthor'
+        '404':
+          description: Book not found, or author_id not found (if provided).
+    delete:
+      summary: Delete a book
+      responses:
+        '204':
+          description: Book successfully deleted. No content.
+        '404':
+          description: Book not found.
+
+  /loans:
+    get:
+      summary: List all loans
+      description: Returns a list of all loans, with optional filter by return status.
+      parameters:
+        - name: returned
+          in: query
+          required: false
+          description: Filter loans by whether they have been returned or not.
+          schema:
+            type: string
+            enum: ['true', 'false']
+      responses:
+        '200':
+          description: A list of loans.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Loan'
+    post:
+      summary: Check out a book (create loan)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - book_id
+                - borrower_name
+              properties:
+                book_id:
+                  type: integer
+                borrower_name:
+                  type: string
+      responses:
+        '201':
+          description: Loan created successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanWithoutBook'
+        '400':
+          description: Bad request (missing required fields).
+        '404':
+          description: Book not found.
+        '409':
+          description: Conflict (book is already on active loan).
+
+  /loans/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The unique ID of the loan.
+        schema:
+          type: integer
+    get:
+      summary: Get one loan including book details
+      responses:
+        '200':
+          description: Loan found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Loan'
+        '404':
+          description: Loan not found.
+
+  /loans/{id}/return:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The unique ID of the loan.
+        schema:
+          type: integer
+    patch:
+      summary: Mark a loan as returned
+      responses:
+        '200':
+          description: Loan updated successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanWithoutBook'
+        '404':
+          description: Loan not found.
+        '409':
+          description: Conflict (loan is already returned).
+
+components:
+  schemas:
+    Author:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        bio:
+          type: string
+          nullable: true
+
+    Book:
+      type: object
+      required:
+        - id
+        - title
+        - author_id
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        year:
+          type: integer
+          nullable: true
+        author_id:
+          type: integer
+        author:
+          $ref: '#/components/schemas/Author'
+
+    BookWithoutAuthor:
+      type: object
+      required:
+        - id
+        - title
+        - author_id
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        year:
+          type: integer
+          nullable: true
+        author_id:
+          type: integer
+
+    Loan:
+      type: object
+      required:
+        - id
+        - book_id
+        - borrower_name
+        - loaned_at
+      properties:
+        id:
+          type: integer
+        book_id:
+          type: integer
+        borrower_name:
+          type: string
+        loaned_at:
+          type: string
+          format: date
+          description: Date when the book was checked out (YYYY-MM-DD).
+        returned_at:
+          type: string
+          format: date
+          nullable: true
+          description: Date when the book was returned (YYYY-MM-DD), or null if active.
+        book:
+          $ref: '#/components/schemas/BookWithoutAuthor'
+
+    LoanWithoutBook:
+      type: object
+      required:
+        - id
+        - book_id
+        - borrower_name
+        - loaned_at
+      properties:
+        id:
+          type: integer
+        book_id:
+          type: integer
+        borrower_name:
+          type: string
+        loaned_at:
+          type: string
+          format: date
+        returned_at:
+          type: string
+          format: date
+          nullable: true
